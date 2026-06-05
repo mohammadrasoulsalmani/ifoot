@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>پروفایل من | فوتینو</title>
+  <style>
+    :root { --bg:#0a1628; --card:#132337; --border:#1e3a5f; --text:#e8f0fe; --muted:#8ba3c7; --accent:#22c55e; --warn:#f59e0b; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family: Tahoma, system-ui, sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+    .wrap { max-width:480px; margin:0 auto; padding:1.5rem; }
+    h1 { font-size:1.3rem; margin-bottom:.5rem; }
+    .sub { color:var(--muted); font-size:.85rem; margin-bottom:1.5rem; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1.2rem; }
+    label { display:block; color:var(--muted); font-size:.85rem; margin:.8rem 0 .3rem; }
+    input { width:100%; padding:.7rem; border-radius:8px; border:1px solid var(--border); background:#0a1628; color:var(--text); font-size:1rem; }
+    button { width:100%; padding:.8rem; margin-top:1.2rem; border:none; border-radius:8px; background:var(--accent); color:#052e16; font-weight:700; font-size:1rem; cursor:pointer; }
+    .msg { margin-top:1rem; padding:.8rem; border-radius:8px; text-align:center; display:none; }
+    .msg.ok { background:#14532d; display:block; }
+    .msg.err { background:#450a0a; display:block; }
+    .note { background:rgba(245,158,11,.1); border:1px solid var(--warn); border-radius:8px; padding:.8rem; margin-bottom:1rem; font-size:.85rem; color:var(--warn); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>👤 تکمیل پروفایل</h1>
+    <p class="sub">پرداخت فقط از طریق ربات انجام می‌شود</p>
+    <div class="note">⚠️ برای شرکت در مسابقات، نام نمایشی و شماره تماس خود را وارد کنید.</div>
+    <div class="card">
+      <form id="profile-form">
+        <label>نام نمایشی</label>
+        <input id="display-name" required minlength="2" maxlength="64" placeholder="مثلاً: علی رضایی" />
+        <label>شماره موبایل</label>
+        <input id="phone" type="tel" placeholder="09123456789" pattern="[0-9+]{10,14}" />
+        <button type="submit">💾 ذخیره اطلاعات</button>
+      </form>
+      <div id="msg" class="msg"></div>
+    </div>
+  </div>
+  <script>
+    const token = new URLSearchParams(location.search).get('token');
+    const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+
+    if (!token) {
+      document.querySelector('.card').innerHTML = '<p style="color:#ef4444;text-align:center">لینک نامعتبر. از ربات /profile بزنید.</p>';
+    } else {
+      fetch('/api/v1/u/profile?token=' + encodeURIComponent(token), { headers })
+        .then(r => r.json())
+        .then(d => {
+          if (d.display_name) document.getElementById('display-name').value = d.display_name;
+          if (d.phone) document.getElementById('phone').value = d.phone;
+        }).catch(() => {});
+
+      document.getElementById('profile-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const msg = document.getElementById('msg');
+        try {
+          const res = await fetch('/api/v1/u/profile?token=' + encodeURIComponent(token), {
+            method: 'PATCH', headers,
+            body: JSON.stringify({
+              display_name: document.getElementById('display-name').value.trim(),
+              phone: document.getElementById('phone').value.trim() || null
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'خطا');
+          msg.className = 'msg ok';
+          msg.textContent = '✅ پروفایل با موفقیت ذخیره شد. به ربات برگردید.';
+        } catch(err) {
+          msg.className = 'msg err';
+          msg.textContent = '❌ ' + err.message;
+        }
+      });
+    }
+  </script>
+</body>
+</html>

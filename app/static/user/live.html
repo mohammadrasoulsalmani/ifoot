@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لیدربورد لایو | فوتینو</title>
+  <style>
+    :root { --bg:#0a1628; --card:#132337; --border:#1e3a5f; --text:#e8f0fe; --muted:#8ba3c7; --gold:#fbbf24; --accent:#22c55e; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family: Tahoma, system-ui, sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+    .wrap { max-width:720px; margin:0 auto; padding:1rem; }
+    .header { text-align:center; padding:1.5rem 0; }
+    .header h1 { font-size:1.4rem; color:var(--gold); }
+    .live-dot { display:inline-block; width:8px; height:8px; background:#ef4444; border-radius:50%; animation:pulse 1.5s infinite; margin-left:6px; vertical-align:middle; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+    .prize-grid { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; margin:1rem 0; }
+    .prize-box { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1rem; text-align:center; }
+    .prize-box.main { grid-column:1/-1; background:linear-gradient(135deg,#1a3a2a,#132337); border-color:var(--accent); }
+    .prize-box .label { color:var(--muted); font-size:.8rem; margin-bottom:.3rem; }
+    .prize-box .value { font-size:1.3rem; font-weight:700; color:var(--gold); }
+    .prize-box.main .value { font-size:1.8rem; }
+    .meta { display:flex; justify-content:space-between; color:var(--muted); font-size:.8rem; margin:.5rem 0 1rem; }
+    table { width:100%; border-collapse:collapse; background:var(--card); border-radius:12px; overflow:hidden; border:1px solid var(--border); }
+    th, td { padding:.7rem .8rem; text-align:right; border-bottom:1px solid var(--border); }
+    th { background:#0f2035; color:var(--muted); font-weight:500; font-size:.85rem; }
+    tr.top1 td { background:rgba(251,191,36,.08); }
+    tr.top2 td { background:rgba(192,192,192,.06); }
+    tr.top3 td { background:rgba(205,127,50,.06); }
+    .rank { font-weight:700; width:40px; }
+    .medal { font-size:1.1rem; }
+    .points { color:var(--accent); font-weight:600; }
+    .footer { text-align:center; color:var(--muted); font-size:.75rem; margin-top:1.5rem; padding:1rem; }
+    .error { background:#450a0a; border:1px solid #991b1b; padding:1rem; border-radius:8px; text-align:center; }
+    .loading { text-align:center; padding:3rem; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <h1>🏆 لیدربورد لایو <span class="live-dot"></span></h1>
+      <p id="stage-name" style="color:var(--muted);margin-top:.5rem"></p>
+    </div>
+    <div id="content"><div class="loading">در حال بارگذاری...</div></div>
+    <div class="footer">بروزرسانی خودکار هر ۱۰ ثانیه · مدیریت از طریق ربات</div>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const token = params.get('token');
+    const stageId = location.pathname.split('/').pop();
+    const API = `/api/v1/u/live/${stageId}?token=${encodeURIComponent(token || '')}`;
+
+    function fmt(n) {
+      return Number(n).toLocaleString('fa-IR');
+    }
+
+    function render(data) {
+      document.getElementById('stage-name').textContent = data.stage.name + ' · ' + data.stage.status;
+      const p = data.prize;
+      document.getElementById('content').innerHTML = `
+        <div class="prize-grid">
+          <div class="prize-box main">
+            <div class="label">💰 جایزه کل (لحظه‌ای)</div>
+            <div class="value">${fmt(p.prize_pool)} ریال</div>
+          </div>
+          <div class="prize-box"><div class="label">🥇 نفر اول (۵۰٪)</div><div class="value">${fmt(p.first_prize)}</div></div>
+          <div class="prize-box"><div class="label">🥈 نفر دوم (۳۰٪)</div><div class="value">${fmt(p.second_prize)}</div></div>
+          <div class="prize-box"><div class="label">🥉 نفر سوم (۲۰٪)</div><div class="value">${fmt(p.third_prize)}</div></div>
+          <div class="prize-box"><div class="label">👥 شرکت‌کنندگان</div><div class="value">${fmt(p.participants)}</div></div>
+          <div class="prize-box"><div class="label">📊 کل جمع‌آوری</div><div class="value">${fmt(p.total_collected)}</div></div>
+        </div>
+        <div class="meta">
+          <span>۵۰ نفر اول</span>
+          <span id="updated-at">آخرین بروزرسانی: ${new Date(data.updated_at).toLocaleTimeString('fa-IR')}</span>
+        </div>
+        <table>
+          <thead><tr><th>رتبه</th><th>بازیکن</th><th>امتیاز</th></tr></thead>
+          <tbody>${data.leaderboard.length ? data.leaderboard.map(e => {
+            const cls = e.rank <= 3 ? `top${e.rank}` : '';
+            const medal = {1:'🥇',2:'🥈',3:'🥉'}[e.rank] || e.rank;
+            return `<tr class="${cls}"><td class="rank">${medal}</td><td>${e.username}</td><td class="points">${fmt(e.total_points)}</td></tr>`;
+          }).join('') : '<tr><td colspan="3" style="text-align:center;color:var(--muted)">هنوز شرکت‌کننده‌ای نیست</td></tr>'}
+          </tbody>
+        </table>`;
+    }
+
+    async function load() {
+      if (!token) {
+        document.getElementById('content').innerHTML = '<div class="error">لینک نامعتبر. از ربات دستور /live را بزنید.</div>';
+        return;
+      }
+      try {
+        const res = await fetch(API);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'خطا');
+        render(data);
+      } catch(e) {
+        document.getElementById('content').innerHTML = `<div class="error">${e.message}<br><small>لینک منقضی شده؟ دوباره از ربات /live بزنید.</small></div>`;
+      }
+    }
+
+    load();
+    setInterval(load, 10000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>وضعیت من | فوتینو</title>
+  <style>
+    :root { --bg:#0a1628; --card:#132337; --border:#1e3a5f; --text:#e8f0fe; --muted:#8ba3c7; --accent:#22c55e; --gold:#fbbf24; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family: Tahoma, system-ui, sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+    .wrap { max-width:720px; margin:0 auto; padding:1rem; }
+    h1 { font-size:1.3rem; margin-bottom:1rem; }
+    .stats { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; margin-bottom:1rem; }
+    .stat { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1rem; text-align:center; }
+    .stat .label { color:var(--muted); font-size:.8rem; }
+    .stat .value { font-size:1.4rem; font-weight:700; margin-top:.3rem; color:var(--accent); }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1rem; margin-bottom:1rem; }
+    .card h2 { font-size:.95rem; color:var(--gold); margin-bottom:.8rem; }
+    .rank-row { display:flex; justify-content:space-between; padding:.5rem 0; border-bottom:1px solid var(--border); font-size:.9rem; }
+    .rank-row:last-child { border:none; }
+    .footer { text-align:center; color:var(--muted); font-size:.75rem; margin-top:1rem; }
+    .loading { text-align:center; padding:3rem; color:var(--muted); }
+    .warn { background:rgba(245,158,11,.1); border:1px solid #f59e0b; border-radius:8px; padding:.8rem; margin-bottom:1rem; font-size:.85rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>📊 وضعیت من</h1>
+    <div id="content"><div class="loading">در حال بارگذاری...</div></div>
+    <div class="footer">بروزرسانی هر ۳۰ ثانیه · پیش‌بینی از ربات</div>
+  </div>
+  <script>
+    const token = new URLSearchParams(location.search).get('token');
+
+    function fmt(n) { return Number(n).toLocaleString('fa-IR'); }
+
+    function render(d) {
+      let warn = '';
+      if (!d.profile_completed) {
+        warn = '<div class="warn">⚠️ پروفایل ناقص است. از ربات /profile بزنید.</div>';
+      }
+      const ranks = d.stage_ranks.length ? d.stage_ranks.map(r =>
+        `<div class="rank-row"><span>${r.stage_name}</span><span>رتبه ${r.rank} · ${fmt(r.total_points)} امتیاز</span></div>
+         <div class="rank-row" style="color:var(--muted);font-size:.8rem"><span>جایزه تخمینی</span><span>${fmt(r.estimated_prize)} ریال</span></div>`
+      ).join('') : '<p style="color:var(--muted);font-size:.9rem">هنوز در مرحله‌ای شرکت نکرده‌اید</p>';
+
+      document.getElementById('content').innerHTML = warn + `
+        <div class="stats">
+          <div class="stat"><div class="label">امتیاز کل</div><div class="value">${fmt(d.total_points)}</div></div>
+          <div class="stat"><div class="label">پیش‌بینی‌ها</div><div class="value">${fmt(d.total_predictions)}</div></div>
+          <div class="stat"><div class="label">درآمد</div><div class="value">${fmt(d.total_earnings)}</div></div>
+          <div class="stat"><div class="label">کد معرف</div><div class="value" style="font-size:1rem">${d.referral_code}</div></div>
+        </div>
+        <div class="card"><h2>🏅 رتبه در مراحل</h2>${ranks}</div>`;
+    }
+
+    async function load() {
+      if (!token) {
+        document.getElementById('content').innerHTML = '<p style="color:#ef4444;text-align:center">لینک نامعتبر. از ربات /me بزنید.</p>';
+        return;
+      }
+      try {
+        const res = await fetch('/api/v1/u/me?token=' + encodeURIComponent(token));
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'خطا');
+        render(data);
+      } catch(e) {
+        document.getElementById('content').innerHTML = `<p style="color:#ef4444;text-align:center">${e.message}</p>`;
+      }
+    }
+
+    load();
+    setInterval(load, 30000);
+  </script>
+</body>
+</html>

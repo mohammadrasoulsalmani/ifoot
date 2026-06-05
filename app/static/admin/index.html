@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Footino Admin</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --border:#334155; --text:#e2e8f0; --muted:#94a3b8; --accent:#22c55e; --warn:#f59e0b; --danger:#ef4444; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+    .login { display:flex; align-items:center; justify-content:center; min-height:100vh; }
+    .login-box { background:var(--card); padding:2rem; border-radius:12px; border:1px solid var(--border); width:360px; }
+    .login-box h1 { margin-bottom:1rem; font-size:1.4rem; }
+    input, select, button, textarea { width:100%; padding:.6rem .8rem; margin:.4rem 0; border-radius:8px; border:1px solid var(--border); background:#0f172a; color:var(--text); }
+    button { background:var(--accent); color:#052e16; font-weight:600; cursor:pointer; border:none; }
+    button.secondary { background:var(--border); color:var(--text); }
+    button.danger { background:var(--danger); color:white; }
+    button.small { width:auto; padding:.35rem .7rem; font-size:.85rem; }
+    .layout { display:flex; min-height:100vh; }
+    .sidebar { width:220px; background:var(--card); border-right:1px solid var(--border); padding:1rem; }
+    .sidebar h2 { font-size:1rem; color:var(--accent); margin-bottom:1.5rem; }
+    .nav-item { padding:.6rem .8rem; border-radius:8px; cursor:pointer; margin-bottom:.3rem; color:var(--muted); }
+    .nav-item.active, .nav-item:hover { background:#0f172a; color:var(--text); }
+    .main { flex:1; padding:1.5rem; overflow:auto; }
+    .header { display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem; }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:1rem; margin-bottom:1.5rem; }
+    .stat { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1rem; }
+    .stat .label { color:var(--muted); font-size:.85rem; }
+    .stat .value { font-size:1.6rem; font-weight:700; margin-top:.3rem; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1rem; margin-bottom:1rem; }
+    .card h3 { margin-bottom:1rem; font-size:1rem; }
+    table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    th, td { text-align:left; padding:.6rem; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); font-weight:500; }
+    .badge { display:inline-block; padding:.15rem .5rem; border-radius:999px; font-size:.75rem; }
+    .badge.open { background:#14532d; color:#86efac; }
+    .badge.pending { background:#713f12; color:#fcd34d; }
+    .badge.finished { background:#1e3a5f; color:#93c5fd; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+    @media(max-width:768px) { .layout { flex-direction:column; } .sidebar { width:100%; } .grid2 { grid-template-columns:1fr; } }
+    .hidden { display:none !important; }
+    .toast { position:fixed; bottom:1rem; right:1rem; background:var(--card); border:1px solid var(--accent); padding:.8rem 1.2rem; border-radius:8px; z-index:99; }
+  </style>
+</head>
+<body>
+  <div id="login-view" class="login">
+    <div class="login-box">
+      <h1>⚽ Footino Admin</h1>
+      <p style="color:var(--muted);margin-bottom:1rem;font-size:.9rem">Enter your Telegram Admin ID</p>
+      <input id="admin-id-input" type="number" placeholder="Admin Telegram ID" />
+      <button onclick="login()">Login</button>
+    </div>
+  </div>
+
+  <div id="app-view" class="layout hidden">
+    <aside class="sidebar">
+      <h2>Footino Admin</h2>
+      <div class="nav-item active" data-page="overview" onclick="nav('overview')">Overview</div>
+      <div class="nav-item" data-page="tournaments" onclick="nav('tournaments')">Tournaments</div>
+      <div class="nav-item" data-page="stages" onclick="nav('stages')">Stages</div>
+      <div class="nav-item" data-page="matches" onclick="nav('matches')">Matches</div>
+      <div class="nav-item" data-page="payments" onclick="nav('payments')">Payments</div>
+      <div class="nav-item" data-page="users" onclick="nav('users')">Users</div>
+      <div class="nav-item" data-page="leaderboard" onclick="nav('leaderboard')">Leaderboard</div>
+      <div style="margin-top:2rem"><button class="secondary" onclick="logout()">Logout</button></div>
+    </aside>
+    <main class="main">
+      <div class="header"><h1 id="page-title">Overview</h1><span id="admin-label" style="color:var(--muted)"></span></div>
+      <div id="page-overview">
+        <div class="stats" id="stats-grid"></div>
+      </div>
+      <div id="page-tournaments" class="hidden">
+        <div class="grid2">
+          <div class="card"><h3>Create Tournament</h3>
+            <input id="t-name" placeholder="Name" /><input id="t-slug" placeholder="slug" />
+            <input id="t-league" placeholder="League (optional)" />
+            <button onclick="createTournament()">Create</button>
+          </div>
+          <div class="card"><h3>Tournaments</h3><div id="tournaments-list"></div></div>
+        </div>
+      </div>
+      <div id="page-stages" class="hidden">
+        <div class="grid2">
+          <div class="card"><h3>Create Stage</h3>
+            <input id="s-name" placeholder="Stage name" /><input id="s-fee" type="number" placeholder="Entry fee" />
+            <select id="s-tournament"></select>
+            <label style="display:flex;align-items:center;gap:.5rem;margin:.5rem 0"><input type="checkbox" id="s-private" style="width:auto" /> Private stage</label>
+            <input id="s-invite" placeholder="Invite code (optional)" />
+            <button onclick="createStage()">Create Stage</button>
+          </div>
+          <div class="card"><h3>Stages</h3><div id="stages-list"></div></div>
+        </div>
+      </div>
+      <div id="page-matches" class="hidden">
+        <div class="grid2">
+          <div class="card"><h3>Add Match</h3>
+            <select id="m-stage"></select>
+            <input id="m-team-a" placeholder="Team A" /><input id="m-team-b" placeholder="Team B" />
+            <input id="m-time" type="datetime-local" />
+            <button onclick="createMatch()">Add Match</button>
+          </div>
+          <div class="card"><h3>Matches</h3><div id="matches-list"></div></div>
+        </div>
+      </div>
+      <div id="page-payments" class="hidden">
+        <div class="card"><h3>Pending Payments</h3><div id="payments-list"></div></div>
+      </div>
+      <div id="page-users" class="hidden">
+        <div class="card"><h3>Users</h3><div id="users-list"></div></div>
+      </div>
+      <div id="page-leaderboard" class="hidden">
+        <div class="card"><h3>Leaderboard</h3>
+          <select id="lb-stage" onchange="loadLeaderboard()"></select>
+          <div id="leaderboard-list" style="margin-top:1rem"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const API = '/api/v1';
+    let adminId = localStorage.getItem('footino_admin_id');
+
+    function headers() {
+      return { 'Content-Type': 'application/json', 'X-Admin-Id': adminId };
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(API + path, { ...opts, headers: { ...headers(), ...(opts.headers || {}) } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || res.statusText);
+      return data;
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function login() {
+      adminId = document.getElementById('admin-id-input').value;
+      if (!adminId) return;
+      localStorage.setItem('footino_admin_id', adminId);
+      showApp();
+    }
+
+    function logout() {
+      localStorage.removeItem('footino_admin_id');
+      location.reload();
+    }
+
+    function showApp() {
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+      document.getElementById('admin-label').textContent = 'Admin ID: ' + adminId;
+      loadOverview();
+    }
+
+    function nav(page) {
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === page));
+      document.querySelectorAll('[id^="page-"]').forEach(p => p.classList.add('hidden'));
+      document.getElementById('page-' + page).classList.remove('hidden');
+      document.getElementById('page-title').textContent = page.charAt(0).toUpperCase() + page.slice(1);
+      ({ overview: loadOverview, tournaments: loadTournaments, stages: loadStages, matches: loadMatches,
+         payments: loadPayments, users: loadUsers, leaderboard: loadLeaderboardPages })[page]?.();
+    }
+
+    async function loadOverview() {
+      try {
+        const s = await api('/admin/stats');
+        document.getElementById('stats-grid').innerHTML = [
+          ['Users', s.total_users], ['Stages', s.total_stages], ['Matches', s.total_matches],
+          ['Pending Payments', s.pending_payments], ['Total Collected', s.total_collected.toLocaleString()],
+          ['Tournaments', s.active_tournaments]
+        ].map(([l,v]) => `<div class="stat"><div class="label">${l}</div><div class="value">${v}</div></div>`).join('');
+      } catch(e) { toast(e.message); }
+    }
+
+    async function loadTournaments() {
+      const list = await api('/tournaments');
+      document.getElementById('tournaments-list').innerHTML = '<table><tr><th>Name</th><th>Slug</th><th>Status</th></tr>' +
+        list.map(t => `<tr><td>${t.name}</td><td>${t.slug}</td><td><span class="badge open">${t.status}</span></td></tr>`).join('') + '</table>';
+    }
+
+    async function createTournament() {
+      try {
+        await api('/tournaments', { method:'POST', body: JSON.stringify({
+          name: document.getElementById('t-name').value,
+          slug: document.getElementById('t-slug').value,
+          league: document.getElementById('t-league').value || null
+        })});
+        toast('Tournament created'); loadTournaments();
+      } catch(e) { toast(e.message); }
+    }
+
+    async function loadStages() {
+      const [stages, tournaments] = await Promise.all([api('/stages'), api('/tournaments')]);
+      const tOpts = tournaments.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+      document.getElementById('s-tournament').innerHTML = '<option value="">No tournament</option>' + tOpts;
+      document.getElementById('stages-list').innerHTML = '<table><tr><th>Name</th><th>Fee</th><th>Pool</th><th>Status</th><th>Private</th><th>Action</th></tr>' +
+        stages.map(s => `<tr><td>${s.name}</td><td>${s.entry_fee}</td><td>${s.prize_pool}</td>
+        <td><span class="badge ${s.status}">${s.status}</span></td><td>${s.is_private ? s.invite_code : '-'}</td>
+        <td>${s.status !== 'finished' ? `<button class="small danger" onclick="finishStage('${s.id}')">Finish</button>` : '-'}</td></tr>`).join('') + '</table>';
+    }
+
+    async function createStage() {
+      try {
+        await api('/stages', { method:'POST', body: JSON.stringify({
+          name: document.getElementById('s-name').value,
+          entry_fee: parseFloat(document.getElementById('s-fee').value),
+          tournament_id: document.getElementById('s-tournament').value || null,
+          is_private: document.getElementById('s-private').checked,
+          invite_code: document.getElementById('s-invite').value || null
+        })});
+        toast('Stage created'); loadStages();
+      } catch(e) { toast(e.message); }
+    }
+
+    async function finishStage(id) {
+      if (!confirm('Finish stage and distribute prizes?')) return;
+      try {
+        const payouts = await api(`/stages/${id}/finish`, { method:'POST' });
+        toast(`Stage finished. ${payouts.length} payouts created.`); loadStages();
+      } catch(e) { toast(e.message); }
+    }
+
+    async function loadMatches() {
+      const stages = await api('/stages');
+      const opts = stages.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      document.getElementById('m-stage').innerHTML = opts;
+      let all = [];
+      for (const s of stages) {
+        const ms = await api(`/stages/${s.id}/matches`);
+        all = all.concat(ms.map(m => ({...m, stageName: s.name})));
+      }
+      document.getElementById('matches-list').innerHTML = '<table><tr><th>Stage</th><th>Match</th><th>Time</th><th>Result</th><th>Action</th></tr>' +
+        all.map(m => `<tr><td>${m.stageName}</td><td>${m.team_a} vs ${m.team_b}</td><td>${new Date(m.match_time).toLocaleString()}</td>
+        <td>${m.result_team_a != null ? m.result_team_a + '-' + m.result_team_b : '-'}</td>
+        <td>${m.status !== 'finished' ? `<button class="small" onclick="setResult('${m.id}')">Set Result</button>` : 'Done'}</td></tr>`).join('') + '</table>';
+    }
+
+    async function createMatch() {
+      try {
+        await api('/matches', { method:'POST', body: JSON.stringify({
+          stage_id: document.getElementById('m-stage').value,
+          team_a: document.getElementById('m-team-a').value,
+          team_b: document.getElementById('m-team-b').value,
+          match_time: new Date(document.getElementById('m-time').value).toISOString()
+        })});
+        toast('Match created'); loadMatches();
+      } catch(e) { toast(e.message); }
+    }
+
+    async function setResult(matchId) {
+      const score = prompt('Enter result (e.g. 2-1):');
+      if (!score) return;
+      const [a,b] = score.split('-').map(Number);
+      try {
+        await api(`/matches/${matchId}/result`, { method:'PATCH', body: JSON.stringify({ result_team_a: a, result_team_b: b }) });
+        toast('Result saved & predictions scored'); loadMatches();
+      } catch(e) { toast(e.message); }
+    }
+
+    async function loadPayments() {
+      const list = await api('/admin/payments/pending');
+      document.getElementById('payments-list').innerHTML = list.length ? '<table><tr><th>User</th><th>Amount</th><th>Method</th><th>Receipt</th><th>Action</th></tr>' +
+        list.map(p => `<tr><td>${p.user_id.slice(0,8)}</td><td>${p.amount}</td><td>${p.method}</td><td>${p.receipt_note || '-'}</td>
+        <td><button class="small" onclick="confirmPayment('${p.id}')">Confirm</button></td></tr>`).join('') + '</table>' : '<p style="color:var(--muted)">No pending payments</p>';
+    }
+
+    async function confirmPayment(id) {
+      try {
+        await api(`/payments/${id}/confirm`, { method:'PATCH' });
+        toast('Payment confirmed'); loadPayments();
+      } catch(e) { toast(e.message); }
+    }
+
+    async function loadUsers() {
+      const list = await api('/admin/users');
+      document.getElementById('users-list').innerHTML = '<table><tr><th>Name</th><th>Telegram</th><th>Referral</th><th>Joined</th></tr>' +
+        list.map(u => `<tr><td>${u.full_name || u.username || '-'}</td><td>${u.telegram_id || u.bale_id || '-'}</td>
+        <td>${u.referral_code}</td><td>${new Date(u.created_at).toLocaleDateString()}</td></tr>`).join('') + '</table>';
+    }
+
+    async function loadLeaderboardPages() {
+      const stages = await api('/stages');
+      document.getElementById('lb-stage').innerHTML = stages.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      loadLeaderboard();
+    }
+
+    async function loadLeaderboard() {
+      const id = document.getElementById('lb-stage').value;
+      if (!id) return;
+      const lb = await api(`/stages/${id}/leaderboard`);
+      document.getElementById('leaderboard-list').innerHTML = lb.length ? '<table><tr><th>Rank</th><th>Player</th><th>Points</th></tr>' +
+        lb.map(e => `<tr><td>${e.rank}</td><td>${e.username}</td><td>${e.total_points}</td></tr>`).join('') + '</table>' : '<p style="color:var(--muted)">No entries yet</p>';
+    }
+
+    if (adminId) showApp();
+  </script>
+</body>
+</html>
